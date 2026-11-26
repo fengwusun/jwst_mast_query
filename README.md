@@ -7,7 +7,8 @@
 > `--obsnums` still works when MAST leaves the `obsnum` column empty.
 
 <p align="center">
-  <code>&gt;&lt;(((('&gt;</code>&nbsp;&nbsp;<b>made by DeepSeek + DeepSeek Harness</b>&nbsp;&nbsp;<code>&lt;'((((&gt;&lt;</code>
+  <img src="docs/deepseek_mascot.jpg" alt="DeepSeek" width="240"><br>
+  <b>made by DeepSeek + DeepSeek Harness</b>
 </p>
 
 This repository contains software for querying MAST for JWST observations and products, displaying the results in ascii tables, summarizing the files in a local html file, and downloading the selected products to a local directory.
