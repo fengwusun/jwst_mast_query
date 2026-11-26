@@ -5,7 +5,10 @@
 > Same command line, plus: `--nprocs N` to download several products at once
 > (about 7x faster on a fast link, see *Fork additions* below), and a fix so
 > `--obsnums` still works when MAST leaves the `obsnum` column empty.
-> Nothing has been proposed upstream.
+
+<p align="center">
+  <code>&gt;&lt;(((('&gt;</code>&nbsp;&nbsp;<b>made by DeepSeek + DeepSeek Harness</b>&nbsp;&nbsp;<code>&lt;'((((&gt;&lt;</code>
+</p>
 
 This repository contains software for querying MAST for JWST observations and products, displaying the results in ascii tables, summarizing the files in a local html file, and downloading the selected products to a local directory.
 
