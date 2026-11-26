@@ -1,6 +1,15 @@
 Unreleased
 ==========
 
+Query
+-----
+
+``--obsnums`` no longer drops every product when the ``obsnum`` column is empty
+because the CAOM observation rows still carry placeholder ``obs_id`` values
+(``jw10005121001_xx101_00001_nircam``); the request number is then parsed from
+the ``obs_id`` prefix, and an empty selection prints the distinct ``obsnum``
+values and an example ``obs_id`` instead of failing silently.
+
 Downloads
 ---------
 

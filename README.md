@@ -118,6 +118,68 @@ The config file is a convenient way to set and keep track of parameter values. T
 
 
 
+## Fork additions (fengwusun/jwst_mast_query)
+
+This fork keeps the upstream command line and adds three things, all merged into
+`main`. Nothing here has been proposed upstream.
+
+### `--nprocs N` — download products in parallel
+
+    jwst_download.py -c jwst_query.cfg --propID 6882 -i nircam --filetype uncal \
+        --outrootdir /data/xdisk/fengwusun/GO/VENUS/ --outsubdir all_uncal \
+        --lookbacktime 120 --Nobs_per_batch 100 --nprocs 12 --token $MAST_API_TOKEN
+
+`--nprocs 1` (the default) keeps the original sequential loop. Above 1 the
+products are streamed by a thread pool; each file goes to `<name>.part` and is
+renamed only when the byte count matches `Content-Length`, so an interrupted
+run never leaves a truncated file under the final name. `--retries N` (default
+3) retries a failed stream with a linear backoff and does not retry 4xx.
+
+Why it matters: MAST throttles each connection to roughly 2–4 MB/s, while the
+link itself carries much more, so the wall time is set by the number of
+streams. Measured on three hosts (8 files of 50.4 MB, same selection):
+
+| host | 1 stream | 4 | 8 | 16 | best speedup |
+|---|---|---|---|---|---|
+| magnif (Arizona) | 2.75 MB/s | 10.9 | 19.1 | 19.4 | **~7x at 8** |
+| office workstation | 4.77 MB/s | 6.9 | 6.8 | 3.3 | ~1.4x at 4 (link-limited) |
+| aries (Westlake) | 3.2 MB/s | — | 11.1 | 10.4 | ~3.5x at 12 |
+
+So the rule is `speedup ≈ link capacity / single-stream rate`: use 8–12 when
+the host has a fast link, and 4 or fewer when it does not (16 can be slower
+than 8 — the connection pool then competes for the same bandwidth).
+
+### `--obsnums` works for proposals whose CAOM rows are still placeholders
+
+MAST publishes the products of a program as soon as the data are public, but
+the `obsnum` column of the product table is derived from `obs_id`. For some
+programs the observation rows still carry placeholder ids such as
+`jw10005121001_xx101_00001_nircam`, where the visit field is `xx`; the derived
+`obsnum` is then empty and `--obsnums` used to drop every product silently:
+
+    select obsnum [121]: keeping 0 from 80
+    WARNING: no products selected; nothing to name or download.
+
+`select_obsnums()` now falls back to parsing the request number out of the
+`obs_id` prefix (`^jw\d{5}(\d{3})`), and when the selection is still empty it
+prints the distinct values of the `obsnum` column plus an example `obs_id`, so
+the reason is visible instead of silent.
+
+Note that this only helps when MAST has the products in the table at all. A
+program that is still proprietary, or whose products are not yet ingested, has
+no rows in `Mast.Caom.Products` and cannot be downloaded by *any* query-based
+tool; such files are only reachable through the product API by filename
+(`https://mast.stsci.edu/api/v0.1/Download/file?uri=mast:JWST/product/<name>`).
+
+### Smaller fixes
+
+- `pdastro.mjd2dateobs()` converts only finite MJDs, so programs with empty
+  CAOM dates no longer raise `Input values for mjd class must be finite doubles`.
+- The `t_min` cut is applied only when a lower date bound was actually
+  requested (`--lookbacktime`, `--date_select`); `-l 0` disables it.
+- `mk_outfilenames()` returns early with a warning when nothing was selected.
+
+
 ## Outputs
 
 The primary output of **jwst_download.py** are the downloaded files themselves. By default, the downloaded files are saved into the directory:

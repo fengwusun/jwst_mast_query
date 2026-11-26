@@ -569,12 +569,43 @@ class query_mast:
         if isinstance(obsnum_list,str):
             obsnum_list=[obsnum_list]
 
+        try:
+            wanted = set(int(x) for x in obsnum_list)
+        except (TypeError, ValueError):
+            wanted = set(obsnum_list)
+
+        # The 'obsnum' column is derived from obs_id, and is left empty for
+        # proposals whose CAOM rows still carry placeholder obs_ids (e.g.
+        # 'jw10005121001_xx101_00001_nircam', where the visit field is 'xx').
+        # Fall back to parsing the obs_id prefix in that case, so that
+        # --obsnums still selects the right products instead of silently
+        # dropping all of them.
+        obsnum_col = productTable.t['obsnum'] if 'obsnum' in productTable.t.columns else None
+        obsnumsearch = re.compile(r'^jw\d{5}(\d{3})')
+
         ixs_keep = []
-        for obsnum in obsnum_list:
-            ixs2add = self.productTable.ix_equal('obsnum',obsnum,indices=ix_selected_products)
-            ixs_keep.extend(ixs2add)
+        for ix in productTable.getindices(ix_selected_products):
+            value = None
+            if obsnum_col is not None:
+                value = obsnum_col.loc[ix]
+            if value is None or (isinstance(value, float) and np.isnan(value)) or pd.isna(value):
+                match = obsnumsearch.search(str(productTable.t.loc[ix, 'obs_id']))
+                value = int(match.group(1)) if match else None
+            if value is None or pd.isna(value):
+                continue
+            if value in wanted:
+                ixs_keep.append(ix)
         ixs_keep = unique(ixs_keep)
         print(f'select obsnum {obsnum_list}: keeping {len(ixs_keep)} from {len(ix_selected_products)}')
+        if len(ixs_keep) == 0 and len(productTable.getindices(ix_selected_products)) > 0:
+            seen = {}
+            for ix in productTable.getindices(ix_selected_products):
+                value = None if obsnum_col is None else obsnum_col.loc[ix]
+                seen.setdefault(repr(value), 0)
+                seen[repr(value)] += 1
+            example = str(productTable.t.loc[productTable.getindices(ix_selected_products)[0], 'obs_id'])
+            print('  obsnum column values: ' + ', '.join(f'{k} x{v}' for k, v in sorted(seen.items(), key=lambda kv: -kv[1])[:5]))
+            print(f'  example obs_id: {example}')
         return(ixs_keep)
 
 
