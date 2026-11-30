@@ -606,6 +606,8 @@ class query_mast:
             example = str(productTable.t.loc[productTable.getindices(ix_selected_products)[0], 'obs_id'])
             print('  obsnum column values: ' + ', '.join(f'{k} x{v}' for k, v in sorted(seen.items(), key=lambda kv: -kv[1])[:5]))
             print(f'  example obs_id: {example}')
+            print('  hint: the request matched products but none carry this obsnum; '
+                  'if the programme has older data, pass --lookbacktime 0 (or drop --date_select).')
         return(ixs_keep)
 
 
@@ -653,8 +655,18 @@ class query_mast:
         else:
             if (mjd_min is None):
                 if self.params['lookbacktime']>0.0:
-                    if self.verbose>1: print('Note: Looking back %.1f days' % (self.params['lookbacktime']))
-                    mjd_min = Time.now().mjd - self.params['lookbacktime']
+                    if self.params.get('obsnums'):
+                        # --obsnums names the observations explicitly, so a
+                        # relative date window must not hide them: a
+                        # programme observed months ago would otherwise
+                        # select nothing and report 'no results'
+                        # (seen with GO-6882 obs 63, 2025 data).
+                        if self.verbose > 0:
+                            print('Note: --obsnums given; the --lookbacktime '
+                                  'window (%.1f d) is not applied.' % self.params['lookbacktime'])
+                    else:
+                        if self.verbose>1: print('Note: Looking back %.1f days' % self.params['lookbacktime'])
+                        mjd_min = Time.now().mjd - self.params['lookbacktime']
 
         if mjd_max is None:
             mjd_max = Time.now().mjd+0.1
@@ -746,17 +758,24 @@ class query_mast:
                     **self._discovery_filters(propID, instrument, mjd_min, mjd_max)
                 )['instrument_name']))
 
-        # If inst_list is empty, then there are no observations to query for
+        # The discovery query above goes through the astroquery portal, which
+        # occasionally returns nothing (or fails) even when the programme has
+        # data.  Rather than give up, query the proposal directly and apply the
+        # instrument filter to the returned rows.
+        fallback_instrument = None
         if len(inst_list) == 0:
-            return(0)
+            print('WARNING: the instrument-mode discovery query returned nothing; '
+                  'querying the proposal directly and filtering the instrument locally.')
+            fallback_instrument = instrument.upper()
 
         columns = ','.join(self.params['mastcolumns_obsTable'])
         service = self.SERVICES['Caom_search']
         params = {"columns":columns,
                   "filters":[
                   {"paramName":"obs_collection","values":["JWST"]},
-                  {"paramName":"instrument_name","values":inst_list},
                   ]}
+        if inst_list:
+            params["filters"].append({"paramName":"instrument_name","values":inst_list})
 
         # The t_min filter is only applied when a lower limit was requested.
         # MAST does not populate t_min for every program (freshly executed ones
@@ -781,6 +800,12 @@ class query_mast:
             self.obsTable.t = self.JwstObs.service_request(service, params).to_pandas()
         if self.verbose:
             print('Obstable obtained: length:',len(self.obsTable.t))
+
+        if fallback_instrument is not None and len(self.obsTable.t) > 0:
+            mask = (self.obsTable.t['instrument_name'].astype(str).str.upper()
+                    .str.startswith(fallback_instrument))
+            self.obsTable.t = self.obsTable.t[mask].reset_index(drop=True)
+            print('  instrument filter applied locally: %d observation(s)' % len(self.obsTable.t))
 
         if len(self.obsTable.t)==0:
             print('WARNING!! No observations found!!')
