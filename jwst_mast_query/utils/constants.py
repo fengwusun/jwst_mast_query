@@ -41,7 +41,7 @@ PARAM_DEFAULTS = {'mastcolumns_obsTable': ['proposal_id','dataURL','obsid','obs_
                   'filetypes': ['fits'],
                   'guidestars': False,
                   'guidestar_data_only': False,
-                  'lookbacktime': 1.,
+                  'lookbacktime': 100.,
                   'calib_levels': None,
                   'Nobs_per_batch': 2,
                   'obsnum2outsubdir': None,

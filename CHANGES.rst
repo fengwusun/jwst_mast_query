@@ -109,3 +109,14 @@ for obsmode to be empty, in which case jwst_mast_query will search across all mo
 Initial release.
 
 Includes jwst_query.py and jwst_download.py scripts, and example jwst_query.cfg config file.
+
+Downloads
+---------
+
+* ``--lookbacktime`` now defaults to 100 days (it was 1 day), so an
+  archived programme is reachable without extra flags.
+* ``--obsnums`` ignores the lookback window (and ``--date_select`` still
+  wins when given), so naming observations always finds them.
+* When the astroquery instrument-mode discovery returns nothing, the
+  observation query falls back to the whole proposal and filters the
+  instrument locally.

@@ -5,6 +5,7 @@ Regression test for GO-6882 obs 63 (RXCJ0949+1707): those data were taken in
 tool reported "no results" even though --obsnums named them explicitly.
 """
 import pytest
+from astropy.time import Time
 
 from jwst_mast_query import jwst_query
 from jwst_mast_query.utils.constants import PARAM_DEFAULTS
@@ -40,3 +41,11 @@ def test_explicit_date_select_still_wins():
 	mjd_min, mjd_max = obj.get_mjd_limits()
 	assert mjd_min == pytest.approx(60000.0)
 	assert mjd_max == pytest.approx(60010.0)
+
+
+def test_default_lookbacktime_is_100_days():
+	"""The default window must be wide enough to reach archived programmes."""
+	assert PARAM_DEFAULTS['lookbacktime'] == 100.0
+	obj = _bare({'obsnums': None})
+	mjd_min, _ = obj.get_mjd_limits()
+	assert Time.now().mjd - mjd_min == pytest.approx(100.0, abs=0.2)

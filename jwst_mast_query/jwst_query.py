@@ -294,7 +294,9 @@ class query_mast:
         time_group.add_argument('-l', '--lookbacktime', type=float, default=PARAM_DEFAULTS['lookbacktime'], help=('Lookback time in days. The script will query MAST '
                                                                                                                   'over a time from the lookback time to the present '
                                                                                                                   'moment. Note that all other time parameters '
-                                                                                                                  '(date_select, etc) override the lookback time. '
+                                                                                                                  '(date_select, etc) override the lookback time, '
+                                                                                                                  'and --obsnums ignores it altogether so that '
+                                                                                                                  'archived observations are always found. '
                                                                                                                   '(default=%(default)s)'))
         time_group.add_argument('-d','--date_select', nargs="+", default=PARAM_DEFAULTS['date_select'], help=('Specify date range (MJD or isot format) applied to '
                                                                                                               '"dateobs_center" column. If single value, then exact '
